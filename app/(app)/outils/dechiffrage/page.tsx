@@ -18,6 +18,14 @@ const PAR_BLOC = 8
 const vide = (n: number): Note[][] => Array.from({ length: n }, () => [])
 const y = (rang: number) => BASE - rang * PAS
 
+/** Rangs des lignes supplémentaires nécessaires pour une note hors de la portée. */
+function lignesSupplementaires(rang: number): number[] {
+  const out: number[] = []
+  for (let r = -2; r >= rang; r -= 2) out.push(r)
+  for (let r = 10; r <= rang; r += 2) out.push(r)
+  return out
+}
+
 interface PorteeProps {
   accords: Note[][]
   debut: number
@@ -84,13 +92,10 @@ function Portee({ accords, debut, nombre, cle, armure, onPose }: PorteeProps) {
               decale = precedent !== null && n.d - precedent === 1 && !decale
               precedent = n.d
               const x = centre + (decale ? 12.5 : 0), rang = n.d - bas
-              const supplementaires: number[] = []
-              for (let r = -2; r >= rang; r -= 2) supplementaires.push(r)
-              for (let r = 10; r <= rang; r += 2) supplementaires.push(r)
               const decalageAlteration = n.a !== null ? 14 + (alterations++ % 2) * 11 : 0
               return (
                 <g key={n.d}>
-                  {supplementaires.map((r) => trait(x - 11, x + 11, y(r), `s${r}`))}
+                  {lignesSupplementaires(rang).map((r) => trait(x - 11, x + 11, y(r), `s${r}`))}
                   <ellipse cx={x} cy={y(rang)} rx={7.4} ry={5.8} fill="currentColor" transform={`rotate(-18 ${x} ${y(rang)})`} />
                   {n.a !== null && (
                     <text x={centre - decalageAlteration} y={y(rang) + 5} textAnchor="middle" fontSize={17} fill="currentColor">
@@ -104,9 +109,15 @@ function Portee({ accords, debut, nombre, cle, armure, onPose }: PorteeProps) {
         )
       })}
 
+      {/* Au survol : les lignes supplémentaires jusqu'à la note visée, comme sur une partition. */}
       {survol && (
-        <ellipse cx={X0 + survol.c * COL + COL / 2} cy={y(survol.rang)} rx={7.4} ry={5.8}
-          fill="none" strokeWidth={1.5} className="stroke-indigo-500 pointer-events-none" />
+        <g className="stroke-indigo-500 pointer-events-none">
+          {lignesSupplementaires(survol.rang).map((r) => (
+            <line key={r} x1={X0 + survol.c * COL + COL / 2 - 13} x2={X0 + survol.c * COL + COL / 2 + 13}
+              y1={y(r)} y2={y(r)} strokeWidth={1.2} />
+          ))}
+          <ellipse cx={X0 + survol.c * COL + COL / 2} cy={y(survol.rang)} rx={7.4} ry={5.8} fill="none" strokeWidth={1.5} />
+        </g>
       )}
     </svg>
   )
