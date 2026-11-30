@@ -58,3 +58,28 @@ export function basculer(accord: Note[], d: number, a: Alteration): Note[] {
   if (existante.a !== a) return accord.map((n) => (n.d === d ? { d, a } : n))
   return accord.filter((n) => n.d !== d)
 }
+
+/** Une mesure : une suite d'emplacements, chacun contenant un accord (ou rien). */
+export type Mesure = Note[][]
+/** Un emplacement tel qu'il est placé sur une ligne. */
+export interface Case { mesure: number; rang: number; accord: Note[]; finDeMesure: boolean }
+
+/**
+ * Répartit les mesures sur des lignes de `capacite` emplacements. Une mesure
+ * reste entière sur sa ligne ; seule une mesure plus longue qu'une ligne se
+ * poursuit sur les suivantes (sans barre à la coupure).
+ */
+export function mettreEnLignes(mesures: Mesure[], capacite: number): Case[][] {
+  const lignes: Case[][] = []
+  let ligne: Case[] = []
+  const fermer = () => { if (ligne.length) lignes.push(ligne); ligne = [] }
+  mesures.forEach((mesure, m) => {
+    if (ligne.length + mesure.length > capacite) fermer()
+    mesure.forEach((accord, rang) => {
+      if (ligne.length === capacite) fermer()
+      ligne.push({ mesure: m, rang, accord, finDeMesure: rang === mesure.length - 1 })
+    })
+  })
+  fermer()
+  return lignes
+}
