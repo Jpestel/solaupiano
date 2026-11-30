@@ -128,6 +128,15 @@ const navItems = [
     ),
   },
   {
+    href: '/outils/dechiffrage',
+    label: 'Noms des notes',
+    icon: (
+      <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6h18M3 10h18M3 14h7M3 18h7m8-1a2.5 2 0 11-5 0 2.5 2 0 015 0zm0 0V12" />
+      </svg>
+    ),
+  },
+  {
     href: '/outils/reprises',
     label: 'Partitions reprises',
     icon: (

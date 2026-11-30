@@ -147,6 +147,15 @@ export const MODULES: ModuleDef[] = [
     category: 'outil',
     closedByDefault: true,
   },
+  {
+    key: 'tool_dechiffrage',
+    label: 'Noms des notes',
+    description: "Déchiffrage : on pose des notes et des accords sur une portée (clé de sol ou de fa, altérations à la clé) et leurs noms s'affichent empilés au-dessus. Fermé par défaut : à ouvrir membre par membre (dérogation utilisateur « autorisé »).",
+    href: '/outils/dechiffrage',
+    icon: '🔤',
+    category: 'outil',
+    closedByDefault: true,
+  },
 ]
 
 export function getModuleDef(key: string): ModuleDef | undefined {
