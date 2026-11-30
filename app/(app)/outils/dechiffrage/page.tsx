@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   type Alteration, type Case, type Cle, type Mesure, type Note, DECALAGE_CLE, SIGNES,
-  basculer, libelleArmure, ligneDuBas, mettreEnLignes, nomDeNote, signesArmure,
+  basculer, libelleArmure, ligneDuBas, mettreEnLignes, nomDeNote, signesArmure, TITRE_MAX,
 } from '@/lib/dechiffrage'
+import { useReleves } from './useReleves'
 import { exporterPdf } from '@/lib/dechiffrage-pdf'
 
 /* Géométrie, en unités du dessin */
@@ -22,6 +23,7 @@ const ETROIT = 4 // emplacements par ligne sur un écran étroit
 const mesureVide = (): Mesure => Array.from({ length: PAR_MESURE }, () => [])
 const depart = (): Mesure[] => [mesureVide(), mesureVide()]
 const contientDesNotes = (m: Mesure) => m.some((a) => a.length > 0)
+const releveVierge = () => ({ cle: 'sol' as Cle, armure: 0, mesures: depart() })
 const y = (rang: number) => BASE - rang * PAS
 
 /** Feuille imprimée : à l'impression, seule elle apparaît (ni menu, ni boutons). */
@@ -188,13 +190,19 @@ export default function DechiffragePage() {
     setExport('encours')
     try {
       const jour = new Date().toLocaleDateString('fr-CA') // AAAA-MM-JJ
-      await exporterPdf(Array.from(feuille.current!.querySelectorAll('svg')), `noms-des-notes-${jour}.pdf`)
+      const nom = releves.titre.replace(/[\\/:*?"<>|]+/g, ' ').trim() || `noms-des-notes-${jour}`
+      await exporterPdf(Array.from(feuille.current!.querySelectorAll('svg')), `${nom}.pdf`)
       setExport('')
     } catch {
       setExport('erreur')
     }
   }
   const zone = useRef<HTMLDivElement>(null)
+  const releves = useReleves(
+    { cle, armure, mesures },
+    (r) => { setCle(r.cle); setArmure(r.armure); setMesures(r.mesures) },
+    releveVierge,
+  )
 
   // Sur un écran étroit, 4 emplacements par ligne pour que les noms restent lisibles.
   useEffect(() => {
@@ -270,8 +278,33 @@ export default function DechiffragePage() {
     <div className="mx-auto max-w-5xl px-3 py-4 sm:px-6">
       <h1 className="text-xl font-bold text-gray-900">Noms des notes</h1>
       <p className="mt-1 text-sm text-gray-500">
-        Cliquez sur la portée pour poser une note, recliquez pour la retirer. Une colonne = un accord. Au-dessus de chaque mesure, + et − ajoutent ou retirent des colonnes. La page n’enregistre rien : exportez ou imprimez avant de la quitter.
+        Cliquez sur la portée pour poser une note, recliquez pour la retirer. Une colonne = un accord. Au-dessus de chaque mesure, + et − ajoutent ou retirent des colonnes. Donnez un titre et enregistrez pour retrouver votre travail.
       </p>
+
+      <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3">
+        <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); releves.enregistrer() }}>
+          <input value={releves.titre} onChange={(e) => releves.setTitre(e.target.value)} maxLength={TITRE_MAX}
+            placeholder="Titre du relevé" aria-label="Titre du relevé"
+            className="min-w-0 flex-1 basis-48 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900" />
+          <button type="submit" disabled={releves.occupe}
+            className="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">
+            💾 Enregistrer
+          </button>
+        </form>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select value={releves.id ?? ''} disabled={releves.occupe || releves.liste.length === 0}
+            onChange={(e) => { if (e.target.value) releves.ouvrir(Number(e.target.value)) }} aria-label="Ouvrir un de mes relevés"
+            className="min-w-0 max-w-full flex-1 basis-48 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-800 disabled:text-gray-400">
+            <option value="" disabled>{releves.liste.length ? `Ouvrir un relevé (${releves.liste.length})…` : 'Aucun relevé enregistré'}</option>
+            {releves.liste.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
+          </select>
+          <button onClick={releves.nouveau} disabled={releves.occupe} className={choix(false)}>Nouveau</button>
+          {releves.id && <button onClick={releves.supprimer} disabled={releves.occupe} className={choix(false)}>Supprimer</button>}
+        </div>
+        <p role="status" className={`mt-1.5 text-xs ${releves.erreur ? 'text-red-600' : releves.modifie ? 'text-amber-700' : 'text-green-700'}`}>
+          {releves.erreur || (releves.modifie ? 'Modifications non enregistrées' : releves.id ? 'Enregistré' : '\u00a0')}
+        </p>
+      </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button onClick={() => changerCle('sol')} aria-pressed={cle === 'sol'} className={choix(cle === 'sol')}>Clé de sol</button>
@@ -321,6 +354,12 @@ export default function DechiffragePage() {
       {monte && createPortal(
         <div ref={feuille} className="feuille-impression">
           <style>{STYLE_IMPRESSION}</style>
+          {releves.titre.trim() && (
+            <svg viewBox={`0 0 ${X0 + PAR_LIGNE * COL + 8} 44`} className="block w-full">
+              <text x={(X0 + PAR_LIGNE * COL + 8) / 2} y={30} textAnchor="middle" fill="#000" fontWeight={700}
+                fontSize={Math.min(26, 1150 / releves.titre.trim().length)}>{releves.titre.trim()}</text>
+            </svg>
+          )}
           {aImprimer.map((cases, l) => (
             <Portee key={l} cases={cases} capacite={PAR_LIGNE} cle={cle} armure={armure} />
           ))}

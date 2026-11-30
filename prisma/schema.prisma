@@ -199,6 +199,7 @@ model User {
   moduleUserOverrides      ModuleUserOverride[]
   coverScores              CoverScore[]
   coverShares              CoverShare[]
+  noteSheets               NoteSheet[]
   groupMessages            GroupMessage[]
   supportTickets           SupportTicket[]
   cachetSimulations        CachetSimulation[]
@@ -1659,4 +1660,18 @@ model CoverShare {
 
   user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   scores CoverScore[]
+}
+
+// Relevés de l'outil « Noms des notes » (personnels) : portée, armure et mesures.
+model NoteSheet {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String   @db.VarChar(120)
+  content   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

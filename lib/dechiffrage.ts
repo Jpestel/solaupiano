@@ -83,3 +83,36 @@ export function mettreEnLignes(mesures: Mesure[], capacite: number): Case[][] {
   fermer()
   return lignes
 }
+
+export const TITRE_MAX = 120
+const MESURES_MAX = 200
+const COLONNES_MAX = 200 // par mesure
+const NOTES_MAX = 30 // par accord
+
+/** Ce qu'un relevé enregistre. */
+export interface Releve { cle: Cle; armure: number; mesures: Mesure[] }
+
+/** Vérifie et nettoie un relevé reçu de l'extérieur ; null s'il n'est pas valable. */
+export function lireReleve(brut: unknown): Releve | null {
+  const r = brut as Partial<Releve> | null
+  if (!r || (r.cle !== 'sol' && r.cle !== 'fa')) return null
+  if (!Number.isInteger(r.armure) || Math.abs(r.armure as number) > 7) return null
+  if (!Array.isArray(r.mesures) || r.mesures.length < 1 || r.mesures.length > MESURES_MAX) return null
+  const mesures: Mesure[] = []
+  for (const m of r.mesures) {
+    if (!Array.isArray(m) || m.length < 1 || m.length > COLONNES_MAX) return null
+    const mesure: Mesure = []
+    for (const accord of m) {
+      if (!Array.isArray(accord) || accord.length > NOTES_MAX) return null
+      const notes: Note[] = []
+      for (const n of accord) {
+        if (!n || !Number.isInteger(n.d) || n.d < 0 || n.d > 70) return null
+        if (n.a !== null && n.a !== -1 && n.a !== 0 && n.a !== 1) return null
+        notes.push({ d: n.d, a: n.a })
+      }
+      mesure.push(notes)
+    }
+    mesures.push(mesure)
+  }
+  return { cle: r.cle, armure: r.armure as number, mesures }
+}
