@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   type Alteration, type Cle, type Note, DECALAGE_CLE, SIGNES,
   basculer, libelleArmure, ligneDuBas, nomDeNote, signesArmure,
@@ -13,10 +14,23 @@ const X0 = 142 // début de la première colonne (après l'armure la plus longue
 const COL = 65
 const HAUTEUR = 312
 const MIN = -9, MAX = 15 // positions autorisées par rapport à la ligne du bas
-const PAR_BLOC = 8
+const PAR_MESURE = 4 // emplacements (accords) dans une mesure
+const PAR_LIGNE = 2 * PAR_MESURE // deux mesures par ligne, à l'écran large comme sur papier
+const DEPART = PAR_LIGNE
 
 const vide = (n: number): Note[][] => Array.from({ length: n }, () => [])
 const y = (rang: number) => BASE - rang * PAS
+
+/** Feuille imprimée : à l'impression, seule elle apparaît (ni menu, ni boutons). */
+const STYLE_IMPRESSION = `
+@media screen { .feuille-impression { display: none; } }
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body > *:not(.feuille-impression) { display: none !important; }
+  .feuille-impression svg { break-inside: avoid; page-break-inside: avoid; margin-bottom: 6mm; }
+}
+`
 
 /** Rangs des lignes supplémentaires nécessaires pour une note hors de la portée. */
 function lignesSupplementaires(rang: number): number[] {
@@ -30,16 +44,37 @@ interface PorteeProps {
   accords: Note[][]
   debut: number
   nombre: number
+  /** Colonnes que la largeur du dessin doit contenir, pour garder la même échelle d'une ligne à l'autre. */
+  capacite: number
   cle: Cle
   armure: number
-  onPose: (colonne: number, d: number) => void
+  /** Absent sur la feuille imprimée. */
+  onPose?: (colonne: number, d: number) => void
 }
 
-function Portee({ accords, debut, nombre, cle, armure, onPose }: PorteeProps) {
+/** Hauteur réellement occupée par une ligne : sur papier, on supprime le vide au-dessus et en dessous. */
+function cadrage(ligne: Note[][], bas: number): { haut: number; hauteur: number } {
+  let haut = 150, fond = BASE + 28 // clé et armure
+  for (const accord of ligne) {
+    if (accord.length === 0) continue
+    const ecart = accord.length > 1 ? Math.min(18, 104 / (accord.length - 1)) : 18
+    haut = Math.min(haut, 116 - (accord.length - 1) * ecart - 18)
+    for (const n of accord) {
+      haut = Math.min(haut, y(n.d - bas) - 12)
+      fond = Math.max(fond, y(n.d - bas) + 12)
+    }
+  }
+  return { haut, hauteur: fond - haut }
+}
+
+function Portee({ accords, debut, nombre, capacite, cle, armure, onPose }: PorteeProps) {
   const ref = useRef<SVGSVGElement>(null)
   const [survol, setSurvol] = useState<{ c: number; rang: number } | null>(null)
-  const largeur = X0 + nombre * COL + 8
+  const largeur = X0 + capacite * COL + 8
+  const fin = X0 + nombre * COL + 4 // barre de la dernière mesure de la ligne
   const bas = ligneDuBas(cle)
+  const imprime = !onPose
+  const cadre = imprime ? cadrage(accords.slice(debut, debut + nombre), bas) : { haut: 0, hauteur: HAUTEUR }
 
   function position(e: React.PointerEvent | React.MouseEvent) {
     const r = ref.current!.getBoundingClientRect()
@@ -56,15 +91,20 @@ function Portee({ accords, debut, nombre, cle, armure, onPose }: PorteeProps) {
   return (
     <svg
       ref={ref}
-      viewBox={`0 0 ${largeur} ${HAUTEUR}`}
-      className="block w-full select-none cursor-pointer text-gray-900 touch-manipulation"
+      viewBox={`0 ${cadre.haut} ${largeur} ${cadre.hauteur}`}
+      className={`block w-full select-none text-gray-900 ${imprime ? '' : 'cursor-pointer touch-manipulation'}`}
       role="img"
-      aria-label={`Portée, accords ${debut + 1} à ${debut + nombre}`}
-      onPointerMove={(e) => { if (e.pointerType === 'mouse') setSurvol(position(e)) }}
+      aria-label={`Portée, mesures ${debut / PAR_MESURE + 1} à ${(debut + nombre) / PAR_MESURE}`}
+      onPointerMove={(e) => { if (!imprime && e.pointerType === 'mouse') setSurvol(position(e)) }}
       onPointerLeave={() => setSurvol(null)}
-      onClick={(e) => { const p = position(e); if (p) onPose(debut + p.c, p.rang + bas) }}
+      onClick={(e) => { if (!onPose) return; const p = position(e); if (p) onPose(debut + p.c, p.rang + bas) }}
     >
-      {[0, 2, 4, 6, 8].map((r) => trait(6, largeur - 4, y(r), `l${r}`))}
+      {[0, 2, 4, 6, 8].map((r) => trait(6, fin, y(r), `l${r}`))}
+      {/* Barres de mesure */}
+      {Array.from({ length: nombre / PAR_MESURE }, (_, m) => {
+        const x = m === nombre / PAR_MESURE - 1 ? fin : X0 + (m + 1) * PAR_MESURE * COL
+        return <line key={m} x1={x} x2={x} y1={y(8)} y2={y(0)} stroke="currentColor" strokeWidth={1.4} />
+      })}
       {cle === 'sol'
         ? <text x={8} y={BASE - 2} fontSize={62} fill="currentColor">𝄞</text>
         : <text x={10} y={BASE - 22} fontSize={44} fill="currentColor">𝄢</text>}
@@ -79,11 +119,11 @@ function Portee({ accords, debut, nombre, cle, armure, onPose }: PorteeProps) {
         let precedent: number | null = null, decale = false, alterations = 0
         return (
           <g key={i}>
-            <rect x={gauche + 3} y={4} width={COL - 6} height={122} rx={8} className="fill-gray-100" />
+            {!imprime && <rect x={gauche + 3} y={4} width={COL - 6} height={122} rx={8} className="fill-gray-100" />}
             {/* Les noms sont empilés comme les notes : la plus aiguë en haut. */}
             {tries.map((n, j) => (
               <text key={n.d} x={centre} y={116 - j * ecart} textAnchor="middle"
-                fontSize={Math.min(16, ecart + 2)} fontWeight={600} className="fill-indigo-700">
+                fontSize={Math.min(16, ecart + 2)} fontWeight={600} className={imprime ? 'fill-black' : 'fill-indigo-700'}>
                 {nomDeNote(n, armure)}
               </text>
             ))}
@@ -134,15 +174,17 @@ export default function DechiffragePage() {
   const [cle, setCle] = useState<Cle>('sol')
   const [armure, setArmure] = useState(0)
   const [outil, setOutil] = useState<Alteration>(null)
-  const [accords, setAccords] = useState<Note[][]>(() => vide(PAR_BLOC))
-  const [parLigne, setParLigne] = useState(PAR_BLOC)
+  const [accords, setAccords] = useState<Note[][]>(() => vide(DEPART))
+  const [parLigne, setParLigne] = useState(PAR_LIGNE)
+  const [monte, setMonte] = useState(false)
+  useEffect(() => setMonte(true), [])
   const zone = useRef<HTMLDivElement>(null)
 
-  // Sur un écran étroit, 4 accords par ligne pour que les noms restent lisibles.
+  // Sur un écran étroit, une seule mesure (4 accords) par ligne pour que les noms restent lisibles.
   useEffect(() => {
     const el = zone.current
     if (!el) return
-    const mesurer = () => setParLigne(el.clientWidth < 560 ? 4 : PAR_BLOC)
+    const mesurer = () => setParLigne(el.clientWidth < 560 ? PAR_MESURE : PAR_LIGNE)
     mesurer()
     const obs = new ResizeObserver(mesurer)
     obs.observe(el)
@@ -160,7 +202,33 @@ export default function DechiffragePage() {
   const poser = (colonne: number, d: number) =>
     setAccords((a) => a.map((accord, i) => (i === colonne ? basculer(accord, d, outil) : accord)))
 
-  const lignes = Math.ceil(accords.length / parLigne)
+  const mesures = accords.length / PAR_MESURE
+  const aDesNotes = accords.some((a) => a.length > 0)
+
+  const ajouterMesure = () => setAccords((a) => [...a, ...vide(PAR_MESURE)])
+
+  function retirerMesure() {
+    const remplie = accords.slice(-PAR_MESURE).some((a) => a.length > 0)
+    if (remplie && !window.confirm('La dernière mesure contient des notes. La supprimer ?')) return
+    setAccords((a) => a.slice(0, -PAR_MESURE))
+  }
+
+  function toutEffacer() {
+    if (aDesNotes && !window.confirm('Effacer toutes les mesures ?')) return
+    setAccords(vide(DEPART))
+  }
+
+  /** Découpe les accords en lignes de `n` emplacements. */
+  const portees = (liste: Note[][], n: number, onPose?: (c: number, d: number) => void) =>
+    Array.from({ length: Math.ceil(liste.length / n) }, (_, l) => (
+      <Portee key={`${n}-${l}`} accords={liste} debut={l * n} nombre={Math.min(n, liste.length - l * n)}
+        capacite={n} cle={cle} armure={armure} onPose={onPose} />
+    ))
+
+  // Sur papier, les mesures vides de la fin ne sont pas imprimées.
+  let dernier = accords.length - 1
+  while (dernier >= 0 && accords[dernier].length === 0) dernier--
+  const aImprimer = accords.slice(0, Math.max(1, Math.ceil((dernier + 1) / PAR_MESURE)) * PAR_MESURE)
   const choix = (actif: boolean) =>
     `rounded-lg border px-3 py-1.5 text-sm font-medium ${actif ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`
 
@@ -168,7 +236,7 @@ export default function DechiffragePage() {
     <div className="mx-auto max-w-5xl px-3 py-4 sm:px-6">
       <h1 className="text-xl font-bold text-gray-900">Noms des notes</h1>
       <p className="mt-1 text-sm text-gray-500">
-        Cliquez sur la portée pour poser une note, recliquez pour la retirer. Une colonne = un accord. Rien n’est enregistré.
+        Cliquez sur la portée pour poser une note, recliquez pour la retirer. Une colonne = un accord, 4 par mesure. Rien n’est enregistré : imprimez avant de quitter la page.
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -190,16 +258,27 @@ export default function DechiffragePage() {
       </div>
 
       <div ref={zone} className="mt-3 rounded-xl border border-gray-200 bg-white p-1 sm:p-3">
-        {Array.from({ length: lignes }, (_, l) => (
-          <Portee key={`${parLigne}-${l}`} accords={accords} debut={l * parLigne}
-            nombre={Math.min(parLigne, accords.length - l * parLigne)} cle={cle} armure={armure} onPose={poser} />
-        ))}
+        {portees(accords, parLigne, poser)}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button onClick={() => setAccords((a) => [...a, ...vide(PAR_BLOC)])} className={choix(false)}>+ {PAR_BLOC} colonnes</button>
-        <button onClick={() => setAccords(vide(PAR_BLOC))} className={choix(false)}>Tout effacer</button>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button onClick={ajouterMesure} className={choix(false)}>+ Mesure</button>
+        {mesures > 1 && <button onClick={retirerMesure} className={choix(false)}>− Mesure</button>}
+        <span className="text-sm text-gray-500">{mesures} mesure{mesures > 1 ? 's' : ''}</span>
+        <button onClick={toutEffacer} className={choix(false)}>Tout effacer</button>
+        <button onClick={() => window.print()}
+          className="ml-auto rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500">
+          🖨️ Imprimer
+        </button>
       </div>
+
+      {monte && createPortal(
+        <div className="feuille-impression">
+          <style>{STYLE_IMPRESSION}</style>
+          {portees(aImprimer, PAR_LIGNE)}
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }
