@@ -6,6 +6,7 @@ import {
   type Alteration, type Cle, type Note, DECALAGE_CLE, SIGNES,
   basculer, libelleArmure, ligneDuBas, nomDeNote, signesArmure,
 } from '@/lib/dechiffrage'
+import { exporterPdf } from '@/lib/dechiffrage-pdf'
 
 /* Géométrie, en unités du dessin */
 const BASE = 240 // ligne du bas de la portée
@@ -123,7 +124,7 @@ function Portee({ accords, debut, nombre, capacite, cle, armure, onPose }: Porte
             {/* Les noms sont empilés comme les notes : la plus aiguë en haut. */}
             {tries.map((n, j) => (
               <text key={n.d} x={centre} y={116 - j * ecart} textAnchor="middle"
-                fontSize={Math.min(16, ecart + 2)} fontWeight={600} className={imprime ? 'fill-black' : 'fill-indigo-700'}>
+                fontSize={Math.min(16, ecart + 2)} fontWeight={600} fill={imprime ? '#000' : undefined} className={imprime ? undefined : 'fill-indigo-700'}>
                 {nomDeNote(n, armure)}
               </text>
             ))}
@@ -178,6 +179,19 @@ export default function DechiffragePage() {
   const [parLigne, setParLigne] = useState(PAR_LIGNE)
   const [monte, setMonte] = useState(false)
   useEffect(() => setMonte(true), [])
+  const feuille = useRef<HTMLDivElement>(null)
+  const [etatPdf, setExport] = useState<'' | 'encours' | 'erreur'>('')
+
+  async function telechargerPdf() {
+    setExport('encours')
+    try {
+      const jour = new Date().toLocaleDateString('fr-CA') // AAAA-MM-JJ
+      await exporterPdf(Array.from(feuille.current!.querySelectorAll('svg')), `noms-des-notes-${jour}.pdf`)
+      setExport('')
+    } catch {
+      setExport('erreur')
+    }
+  }
   const zone = useRef<HTMLDivElement>(null)
 
   // Sur un écran étroit, une seule mesure (4 accords) par ligne pour que les noms restent lisibles.
@@ -236,7 +250,7 @@ export default function DechiffragePage() {
     <div className="mx-auto max-w-5xl px-3 py-4 sm:px-6">
       <h1 className="text-xl font-bold text-gray-900">Noms des notes</h1>
       <p className="mt-1 text-sm text-gray-500">
-        Cliquez sur la portée pour poser une note, recliquez pour la retirer. Une colonne = un accord, 4 par mesure. Rien n’est enregistré : imprimez avant de quitter la page.
+        Cliquez sur la portée pour poser une note, recliquez pour la retirer. Une colonne = un accord, 4 par mesure. La page n’enregistre rien : exportez ou imprimez avant de la quitter.
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -266,14 +280,21 @@ export default function DechiffragePage() {
         {mesures > 1 && <button onClick={retirerMesure} className={choix(false)}>− Mesure</button>}
         <span className="text-sm text-gray-500">{mesures} mesure{mesures > 1 ? 's' : ''}</span>
         <button onClick={toutEffacer} className={choix(false)}>Tout effacer</button>
+        <button onClick={telechargerPdf} disabled={etatPdf === 'encours'} className={`ml-auto ${choix(false)} disabled:opacity-50`}>
+          {etatPdf === 'encours' ? 'Préparation…' : '📄 Exporter en PDF'}
+        </button>
         <button onClick={() => window.print()}
-          className="ml-auto rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500">
+          className="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500">
           🖨️ Imprimer
         </button>
       </div>
 
+      {etatPdf === 'erreur' && (
+        <p className="mt-2 text-sm text-red-600">Le PDF n’a pas pu être créé. Utilisez « Imprimer », puis « Enregistrer au format PDF ».</p>
+      )}
+
       {monte && createPortal(
-        <div className="feuille-impression">
+        <div ref={feuille} className="feuille-impression">
           <style>{STYLE_IMPRESSION}</style>
           {portees(aImprimer, PAR_LIGNE)}
         </div>,
