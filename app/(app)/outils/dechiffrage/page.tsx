@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  type Alteration, type Case, type Chiffrage, type Cle, type Colonne, type Figure, type Mesure,
-  CHIFFRAGES, DECALAGE_CLE, FIGURES, TEMPO_MAX, TEMPO_MIN, TITRE_MAX,
+  type Alteration, type Case, type Chiffrage, type Cle, type Colonne, type Figure, type Mesure, type UniteTempo,
+  CHIFFRAGES, DECALAGE_CLE, FIGURES, TEMPO_MAX, TEMPO_MIN, TITRE_MAX, UNITES_TEMPO,
   basculer, colonneVide, duree, libelleArmure, mettreEnLignes, occupee,
 } from '@/lib/dechiffrage'
 import { useReleves } from './useReleves'
@@ -20,7 +20,7 @@ const mesureVide = (): Mesure => Array.from({ length: PAR_MESURE }, colonneVide)
 const depart = (): Mesure[] => [mesureVide(), mesureVide()]
 const mesureRemplie = (m: Mesure) => m.some(occupee)
 const releveVierge = () => ({
-  cle: 'sol' as Cle, armure: 0, chiffrage: '4/4' as Chiffrage, tempo: 80, swing: false, mesures: depart(),
+  cle: 'sol' as Cle, armure: 0, chiffrage: '4/4' as Chiffrage, tempo: 80, unite: 4 as UniteTempo, swing: false, mesures: depart(),
 })
 const virgule = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', ',')
 
@@ -42,6 +42,22 @@ const OUTILS: { valeur: Alteration; texte: string }[] = [
   { valeur: 0, texte: '♮' },
 ]
 
+/** Saisie exacte du tempo : la valeur n'est prise en compte que lorsqu'elle est dans les limites. */
+function ChampTempo({ valeur, onChange }: { valeur: number; onChange: (v: number) => void }) {
+  const [texte, setTexte] = useState(String(valeur))
+  useEffect(() => setTexte(String(valeur)), [valeur])
+  return (
+    <input type="number" inputMode="numeric" min={TEMPO_MIN} max={TEMPO_MAX} value={texte} aria-label="Tempo, valeur exacte"
+      onChange={(e) => {
+        setTexte(e.target.value)
+        const v = Number(e.target.value)
+        if (Number.isInteger(v) && v >= TEMPO_MIN && v <= TEMPO_MAX) onChange(v)
+      }}
+      onBlur={() => setTexte(String(valeur))}
+      className="w-[4.5rem] rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-900" />
+  )
+}
+
 export default function DechiffragePage() {
   const [cle, setCle] = useState<Cle>('sol')
   const [armure, setArmure] = useState(0)
@@ -49,6 +65,7 @@ export default function DechiffragePage() {
   const [mesures, setMesures] = useState<Mesure[]>(depart)
   const [chiffrage, setChiffrage] = useState<Chiffrage>('4/4')
   const [tempo, setTempo] = useState(80)
+  const [unite, setUnite] = useState<UniteTempo>(4)
   const [swing, setSwing] = useState(false)
   const [metronome, setMetronome] = useState(true)
   // La durée appliquée aux prochaines notes.
@@ -75,10 +92,10 @@ export default function DechiffragePage() {
   }
   const zone = useRef<HTMLDivElement>(null)
   const releves = useReleves(
-    { cle, armure, chiffrage, tempo, swing, mesures },
+    { cle, armure, chiffrage, tempo, unite, swing, mesures },
     (r) => {
       setCle(r.cle); setArmure(r.armure); setMesures(r.mesures)
-      setChiffrage(r.chiffrage); setTempo(r.tempo); setSwing(r.swing)
+      setChiffrage(r.chiffrage); setTempo(r.tempo); setUnite(r.unite); setSwing(r.swing)
     },
     releveVierge,
   )
@@ -86,7 +103,7 @@ export default function DechiffragePage() {
   // Les mesures vides de la fin ne sont ni imprimées ni jouées.
   let dernierePleine = mesures.length - 1
   while (dernierePleine > 0 && !mesureRemplie(mesures[dernierePleine])) dernierePleine--
-  const lecture = useLecture(mesures, chiffrage, tempo, swing, metronome)
+  const lecture = useLecture(mesures, chiffrage, tempo, unite, swing, metronome)
 
   // Sur un écran étroit, 4 emplacements par ligne pour que les noms restent lisibles.
   useEffect(() => {
@@ -276,8 +293,14 @@ export default function DechiffragePage() {
         <label className="flex items-center gap-1.5 text-sm text-gray-600">
           Tempo
           <input type="range" min={TEMPO_MIN} max={TEMPO_MAX} value={tempo} onChange={(e) => setTempo(Number(e.target.value))} className="w-32" />
-          <span className="whitespace-nowrap text-gray-800">{tempo} à la {CHIFFRAGES[chiffrage].nomDuTemps}</span>
         </label>
+        <span className="flex items-center gap-1.5">
+          <ChampTempo valeur={tempo} onChange={setTempo} />
+          <select value={unite} onChange={(e) => setUnite(Number(e.target.value) as UniteTempo)} aria-label="Figure comptée par le tempo"
+            className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-800">
+            {UNITES_TEMPO.map((u) => <option key={u.v} value={u.v}>{u.nom}</option>)}
+          </select>
+        </span>
         <label className="flex items-center gap-1.5 text-sm text-gray-600">
           <input type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} /> Métronome
         </label>

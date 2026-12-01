@@ -78,14 +78,17 @@ export const occupee = (c: Colonne) => c.silence || c.notes.length > 0
 export const duree = (c: Colonne) => (occupee(c) ? c.v * (c.point ? 1.5 : 1) : 0)
 
 export const CHIFFRAGES = {
-  '4/4': { total: 16, temps: 4, nomDuTemps: 'noire', groupe: 4 },
-  '3/4': { total: 12, temps: 4, nomDuTemps: 'noire', groupe: 4 },
-  '2/4': { total: 8, temps: 4, nomDuTemps: 'noire', groupe: 4 },
-  '2/2': { total: 16, temps: 8, nomDuTemps: 'blanche', groupe: 8 },
+  '4/4': { total: 16, temps: 4, groupe: 4 },
+  '3/4': { total: 12, temps: 4, groupe: 4 },
+  '2/4': { total: 8, temps: 4, groupe: 4 },
+  '2/2': { total: 16, temps: 8, groupe: 8 },
 } as const
 export type Chiffrage = keyof typeof CHIFFRAGES
 export const TEMPO_MIN = 30
-export const TEMPO_MAX = 180
+export const TEMPO_MAX = 240
+/** La figure que compte le tempo (♩ = 120 : à la noire), en doubles croches. */
+export const UNITES_TEMPO = [{ v: 4, nom: 'à la noire' }, { v: 8, nom: 'à la blanche' }] as const
+export type UniteTempo = (typeof UNITES_TEMPO)[number]['v']
 
 /** Une mesure : une suite d'emplacements. */
 export type Mesure = Colonne[]
@@ -206,7 +209,9 @@ const COLONNES_MAX = 200 // par mesure
 const NOTES_MAX = 30 // par accord
 
 /** Ce qu'un relevé enregistre. */
-export interface Releve { cle: Cle; armure: number; chiffrage: Chiffrage; tempo: number; swing: boolean; mesures: Mesure[] }
+export interface Releve {
+  cle: Cle; armure: number; chiffrage: Chiffrage; tempo: number; unite: UniteTempo; swing: boolean; mesures: Mesure[]
+}
 
 function lireNotes(brut: unknown): Note[] | null {
   if (!Array.isArray(brut) || brut.length > NOTES_MAX) return null
@@ -256,5 +261,7 @@ export function lireReleve(brut: unknown): Releve | null {
   }
   const tempo = Number.isInteger(r.tempo) && r.tempo! >= TEMPO_MIN && r.tempo! <= TEMPO_MAX ? r.tempo! : 80
   const chiffrage = r.chiffrage && Object.prototype.hasOwnProperty.call(CHIFFRAGES, r.chiffrage) ? r.chiffrage : '4/4'
-  return { cle: r.cle, armure: r.armure as number, chiffrage, tempo, swing: r.swing === true, mesures }
+  // Avant le choix de la figure, le tempo comptait le temps de la mesure : on garde la même vitesse.
+  const unite = r.unite === 4 || r.unite === 8 ? r.unite : CHIFFRAGES[chiffrage].temps
+  return { cle: r.cle, armure: r.armure as number, chiffrage, tempo, unite, swing: r.swing === true, mesures }
 }

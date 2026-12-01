@@ -6,7 +6,7 @@ import { lireReleve, type Releve } from '@/lib/dechiffrage'
 export interface Entete { id: number; title: string }
 
 const signature = (titre: string, r: Releve) =>
-  JSON.stringify([titre.trim(), r.cle, r.armure, r.chiffrage, r.tempo, r.swing, r.mesures])
+  JSON.stringify([titre.trim(), r.cle, r.armure, r.chiffrage, r.tempo, r.unite, r.swing, r.mesures])
 const QUITTER = 'Des modifications ne sont pas enregistrées. Les abandonner ?'
 
 async function appel(url: string, init?: RequestInit) {

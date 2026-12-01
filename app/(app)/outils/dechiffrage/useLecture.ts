@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CHIFFRAGES, derouler, type Chiffrage, type Mesure } from '@/lib/dechiffrage'
+import { CHIFFRAGES, derouler, type Chiffrage, type Mesure, type UniteTempo } from '@/lib/dechiffrage'
 
 export interface Position { mesure: number; rang: number }
 
@@ -24,7 +24,9 @@ function bip(ctx: AudioContext, quand: number, longueur: number, frequence: numb
  * long qu'elle) et, au choix, des clics de métronome. S'arrête dès que la
  * musique, la mesure, le tempo ou le swing changent.
  */
-export function useLecture(mesures: Mesure[], chiffrage: Chiffrage, tempo: number, swing: boolean, metronome: boolean) {
+export function useLecture(
+  mesures: Mesure[], chiffrage: Chiffrage, tempo: number, unite: UniteTempo, swing: boolean, metronome: boolean,
+) {
   const [enCours, setEnCours] = useState(false)
   const [position, setPosition] = useState<Position | null>(null)
   const [erreur, setErreur] = useState('')
@@ -39,7 +41,7 @@ export function useLecture(mesures: Mesure[], chiffrage: Chiffrage, tempo: numbe
     setPosition(null)
   }, [])
 
-  useEffect(() => arreter, [arreter, mesures, chiffrage, tempo, swing, metronome])
+  useEffect(() => arreter, [arreter, mesures, chiffrage, tempo, unite, swing, metronome])
 
   /** `jusqua` : nombre de mesures à jouer (les mesures vides de la fin sont ignorées). */
   function lire(jusqua: number) {
@@ -52,7 +54,7 @@ export function useLecture(mesures: Mesure[], chiffrage: Chiffrage, tempo: numbe
     audio.current = ctx
 
     const { total, temps: pas } = CHIFFRAGES[chiffrage]
-    const seconde = 60 / tempo / pas // durée d'une double croche
+    const seconde = 60 / tempo / unite // durée d'une double croche
     const partition = derouler(mesures.slice(0, jusqua), chiffrage, swing)
     const depart = ctx.currentTime + 0.15
     const musique = depart + total * seconde
