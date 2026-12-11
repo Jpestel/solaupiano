@@ -12,14 +12,14 @@ function dessiner(ctx: CanvasRenderingContext2D, w: number, h: number, notes: An
       ctx.font = `bold ${13 * u}px sans-serif`
       const t = a.label.slice(0, 40)
       const l = ctx.measureText(t).width + 16 * u, hh = 24 * u
-      ctx.fillStyle = '#fcd34d'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5 * u
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#000000'; ctx.lineWidth = 2 * u
       ctx.beginPath(); ctx.roundRect(x - l / 2, y - hh / 2, l, hh, 6 * u); ctx.fill(); ctx.stroke()
-      ctx.fillStyle = '#111827'; ctx.fillText(t, x, y)
+      ctx.fillStyle = '#000000'; ctx.fillText(t, x, y)
     } else {
       const r = 15 * u
-      ctx.fillStyle = '#10b981'; ctx.strokeStyle = '#065f46'; ctx.lineWidth = 2 * u
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#000000'; ctx.lineWidth = 3 * u
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
-      ctx.fillStyle = '#fff'; ctx.font = `bold ${15 * u}px sans-serif`
+      ctx.fillStyle = '#000000'; ctx.font = `bold ${15 * u}px sans-serif`
       ctx.fillText(String(a.numero ?? ''), x, y)
     }
   }
