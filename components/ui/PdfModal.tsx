@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { Document, Page, pdfjs } from 'react-pdf'
+import { exporterAnnote } from '@/lib/pdf-annote'
 import { VoiceRecorder } from '@/components/VoiceRecorder'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 
@@ -153,6 +154,14 @@ export function PdfModal({ url, title, onClose, kind = 'pdf', groupId, songId, s
     goTo(bookmark.page)
   }
 
+  const [export_, setExport] = useState(false)
+  const telechargerAvecRepères = async () => {
+    setExport(true)
+    try {
+      await exporterAnnote(url, title, bookmarks.map((b) => ({ ...b, numero: b.kind === 'NOTE' ? undefined : pdfBookmarks.findIndex((i) => i.id === b.id) + 1 })), isImage)
+    } catch { alert('Impossible de générer le PDF.') }
+    setExport(false)
+  }
   const getBookmarkNumber = (bookmark: PdfBookmark) => pdfBookmarks.findIndex((item) => item.id === bookmark.id) + 1
 
   const getBookmarkTarget = (bookmark: PdfBookmark) => {
@@ -456,6 +465,25 @@ export function PdfModal({ url, title, onClose, kind = 'pdf', groupId, songId, s
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
               </svg>
             </button>
+
+            <a
+              href={url}
+              download
+              title="Télécharger le fichier d'origine"
+              className="ml-1 rounded-md bg-gray-700 px-2.5 py-1.5 text-xs font-semibold text-gray-200 transition-colors hover:bg-gray-600 hover:text-white"
+            >
+              ⬇ Original
+            </a>
+            {bookmarks.length > 0 && (
+              <button
+                onClick={telechargerAvecRepères}
+                disabled={export_}
+                title="Télécharger un PDF avec les repères et notes dessinés dessus, prêt à imprimer"
+                className="rounded-md bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-50"
+              >
+                {export_ ? 'Création…' : '⬇ Avec repères'}
+              </button>
+            )}
 
             {resourceId && (
               <>
