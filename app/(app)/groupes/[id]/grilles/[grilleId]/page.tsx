@@ -898,6 +898,14 @@ export default function GrilleEditorPage({ params }: { params: { id: string; gri
             className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50">
             🖨️ Imprimer
           </button>
+          <a
+            href={`/api/grilles/${grilleId}/export-pdf?textSize=${gridTextSize}`}
+            download
+            title="Télécharger la grille en PDF"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50"
+          >
+            ⬇ PDF
+          </a>
           {canEditGrid && (
             <button
               type="button"

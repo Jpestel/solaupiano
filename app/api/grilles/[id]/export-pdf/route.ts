@@ -374,3 +374,38 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   return NextResponse.json({ ok: true, resource }, { status: 201 })
 }
+
+// Téléchargement direct (aucun enregistrement) : tout membre du groupe, même sans morceau lié.
+export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+  const session = await getServerSession(authOptions)
+  if (!session) return NextResponse.json({ error: 'Non authentifie.' }, { status: 401 })
+
+  const userId = Number(session.user.id)
+  const isAdmin = session.user.siteRole === 'ADMIN'
+  const textSize = Math.max(9, Math.min(22, Number(new URL(req.url).searchParams.get('textSize')) || 12))
+
+  const chart = await prisma.chordChart.findUnique({
+    where: { id: Number(params.id) },
+    include: {
+      group: { select: { id: true, createdBy: true, chefPermissions: true } },
+      song: { select: { id: true, title: true, groupId: true } },
+    },
+  })
+  if (!chart) return NextResponse.json({ error: 'Grille introuvable.' }, { status: 404 })
+
+  const membership = await prisma.groupMember.findUnique({
+    where: { userId_groupId: { userId, groupId: chart.groupId } },
+  })
+  if (!isAdmin && !membership) return NextResponse.json({ error: 'Acces refuse.' }, { status: 403 })
+
+  const pdf = generateChartPdf(chart, textSize)
+  const raw = `${chart.title || 'grille'}.pdf`
+  const ascii = raw.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7E]/g, '_').replace(/["\\/]/g, '_')
+  return new NextResponse(new Uint8Array(pdf), {
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(raw)}`,
+      'Cache-Control': 'private, no-store',
+    },
+  })
+}
