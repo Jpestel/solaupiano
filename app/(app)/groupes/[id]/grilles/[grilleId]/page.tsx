@@ -363,6 +363,31 @@ export default function GrilleEditorPage({ params }: { params: { id: string; gri
     await saveStructure(newCells, newCells.length)
   }
 
+  /* Insérer une ligne vide au-dessus (below=false) ou en dessous de la ligne donnée :
+     les mesures suivantes descendent d'un cran. */
+  const insertRow = async (rowIdx: number, below: boolean) => {
+    if (!chart || !gridEditable) return
+    const bpr = chart.barsPerRow
+    const bpb = beatsPerBar(chart.timeSignature)
+    if (cells.length + bpr > MAX_BARS) { alert(`Une grille ne peut pas dépasser ${MAX_BARS} mesures.`); return }
+    // Une dernière ligne incomplète est d'abord complétée, pour garder les lignes alignées.
+    const at = below ? Math.min((rowIdx + 1) * bpr, Math.ceil(cells.length / bpr) * bpr) : rowIdx * bpr
+    const base = [...cells]
+    while (base.length < at) base.push({ l: '', b: Array(bpb).fill(''), r: '' })
+    const vides: BarData[] = Array.from({ length: bpr }, () => ({ l: '', b: Array(bpb).fill(''), r: '' }))
+    const newCells = [...base.slice(0, at), ...vides, ...base.slice(at)]
+    setRowUndo({
+      label: `Ligne vide insérée ${below ? 'sous' : 'au-dessus de'} la ligne ${rowIdx + 1} — les suivantes ont descendu`,
+      cells,
+      totalBars: chart.totalBars,
+    })
+    setActive(null)
+    setCopiedRow(null)
+    setCells(newCells)
+    setChart({ ...chart, totalBars: newCells.length })
+    await saveStructure(newCells, newCells.length)
+  }
+
   /* Copier une ligne entière (mise de côté, rien n'est modifié). */
   const copyRow = (rowIdx: number) => {
     if (!chart || !gridEditable) return
@@ -1072,6 +1097,22 @@ export default function GrilleEditorPage({ params }: { params: { id: string; gri
                           ⤵
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => insertRow(rowIdx, false)}
+                        title={`Insérer une ligne vide au-dessus de la ligne ${rowIdx + 1}`}
+                        className="rounded px-1 py-0.5 text-[10px] font-bold leading-none text-gray-300 transition-colors hover:bg-green-50 hover:text-green-600"
+                      >
+                        +↑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => insertRow(rowIdx, true)}
+                        title={`Insérer une ligne vide sous la ligne ${rowIdx + 1}`}
+                        className="rounded px-1 py-0.5 text-[10px] font-bold leading-none text-gray-300 transition-colors hover:bg-green-50 hover:text-green-600"
+                      >
+                        +↓
+                      </button>
                       <button
                         type="button"
                         onClick={() => deleteRow(rowIdx)}
