@@ -196,6 +196,7 @@ function generateChartPdf(chart: any, textSize: number) {
     }
 
     const rowIndex = Math.floor(i / bpr)
+    const pendingLabels: { x: number; y: number; annotL: string; annotR: string; maxL: number }[] = []
     for (let j = 0; j < bpr; j++) {
       const barIdx = i + j
       const bar = cells[barIdx]
@@ -218,13 +219,15 @@ function generateChartPdf(chart: any, textSize: number) {
       if (isRepeatMarker(bar.l)) drawRepeatBarline(doc, x, y, rowH, 'left')
       if (isRepeatMarker(bar.r)) drawRepeatBarline(doc, x + cellW, y, rowH, 'right')
 
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(9.5)
-      doc.setTextColor(30, 27, 75)
+      // Les libellés de mesure sont dessinés après la ligne entière (voir plus bas) :
+      // un libellé long peut ainsi déborder sur la mesure suivante sans être recouvert.
       const annotL = splitMarker(bar.l).text
       const annotR = splitMarker(bar.r).text
-      if (annotL) doc.text(annotL, x + 8, y + 4.6, { maxWidth: cellW * 0.35 })
-      if (annotR) doc.text(annotR, x + cellW - 3.5, y + 4.6, { align: 'right', maxWidth: cellW * 0.35 })
+      if (annotL || annotR) {
+        const nextL = splitMarker(cells[barIdx + 1]?.l || '').text
+        const nextFree = j < bpr - 1 && !nextL && !isRepeatMarker(cells[barIdx + 1]?.l || '')
+        pendingLabels.push({ x, y, annotL, annotR, maxL: cellW - 10 + (nextFree ? cellW : 0) })
+      }
 
       // Textes de temps : une bande sous la bandelette, une en bas de la mesure
       const above = Array.isArray(bar.n) ? bar.n : []
@@ -270,6 +273,24 @@ function generateChartPdf(chart: any, textSize: number) {
           if (w > avail) doc.setFontSize(Math.max(5, (textSize * avail) / w))
           doc.text(part, centerX, baseY + index * Math.max(4, textSize * 0.38), { align: 'center' })
         })
+      }
+    }
+    doc.setFont('helvetica', 'bold')
+    doc.setTextColor(30, 27, 75)
+    for (const lab of pendingLabels) {
+      const fit = (text: string, maxW: number) => {
+        doc.setFontSize(9.5)
+        const w = doc.getTextWidth(text)
+        if (w > maxW) doc.setFontSize(Math.max(5.5, (9.5 * maxW) / w))
+      }
+      const rW = lab.annotR ? (() => { doc.setFontSize(9.5); return doc.getTextWidth(lab.annotR) })() : 0
+      if (lab.annotL) {
+        fit(lab.annotL, lab.maxL - (rW > 0 && lab.maxL <= cellW ? Math.min(rW, cellW * 0.4) : 0))
+        doc.text(lab.annotL, lab.x + 8, lab.y + 4.6)
+      }
+      if (lab.annotR) {
+        fit(lab.annotR, cellW * 0.45)
+        doc.text(lab.annotR, lab.x + cellW - 3.5, lab.y + 4.6, { align: 'right' })
       }
     }
     y += rowH + rowGap
