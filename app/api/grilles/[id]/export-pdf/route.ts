@@ -262,8 +262,13 @@ function generateChartPdf(chart: any, textSize: number) {
         const parts = beat.trim().split(/\s+/).slice(0, 3)
         const centerX = beatX + cellW / bpb / 2
         const baseY = y + barHeaderH + notesH + 7
+        // Un accord ne passe jamais à la ligne : on réduit la police pour qu'il tienne dans le temps.
+        const avail = cellW / bpb - 1.2
         parts.forEach((part, index) => {
-          doc.text(part, centerX, baseY + index * Math.max(4, textSize * 0.38), { align: 'center', maxWidth: cellW / bpb - 2 })
+          doc.setFontSize(textSize)
+          const w = doc.getTextWidth(part)
+          if (w > avail) doc.setFontSize(Math.max(5, (textSize * avail) / w))
+          doc.text(part, centerX, baseY + index * Math.max(4, textSize * 0.38), { align: 'center' })
         })
       }
     }
