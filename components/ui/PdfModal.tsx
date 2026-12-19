@@ -154,6 +154,7 @@ export function PdfModal({ url, title, onClose, kind = 'pdf', groupId, songId, s
     goTo(bookmark.page)
   }
 
+  const [gestion, setGestion] = useState(false)
   const [export_, setExport] = useState(false)
   const telechargerAvecRepères = async () => {
     setExport(true)
@@ -547,71 +548,89 @@ export function PdfModal({ url, title, onClose, kind = 'pdf', groupId, songId, s
         </div>
 
         {resourceId && (bookmarks.length > 0 || placingMode) && (
+          // Une seule ligne, qui défile horizontalement : la partition garde toute la place.
           <div
-            className="flex flex-wrap items-center gap-2 border-b border-gray-700 bg-gray-850 px-4 py-2 text-xs text-gray-200"
+            className="flex shrink-0 items-center gap-1.5 border-b border-gray-700 px-2 py-1 text-[11px] text-gray-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <span className="font-semibold text-emerald-300">Repères PDF</span>
-            {placingMode && (
-              <span className={`rounded-full px-2.5 py-1 font-medium ${placingNote ? 'bg-amber-500/20 text-amber-200' : 'bg-emerald-500/15 text-emerald-200'}`}>
-                Cliquez sur la partition pour placer {placingNote ? 'la note' : 'le bouton'}
-              </span>
+            {bookmarks.length > 0 && (
+              <button
+                onClick={() => setGestion((value) => !value)}
+                title={gestion ? 'Terminer' : 'Modifier ou supprimer les repères et notes'}
+                className={`shrink-0 rounded-md px-2 py-1 font-semibold ${gestion ? 'bg-emerald-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
+              >
+                {gestion ? 'OK' : '✎'}
+              </button>
             )}
-            {pdfBookmarks.map((bookmark) => (
-              <span key={bookmark.id} className="inline-flex overflow-hidden rounded-full border border-emerald-500/35 bg-gray-800">
-                <button
-                  onClick={() => goToBookmark(bookmark)}
-                  className="px-3 py-1.5 font-semibold text-emerald-100 hover:bg-emerald-500 hover:text-white"
-                  title={`Aller page ${bookmark.page}`}
-                >
-                  #{getBookmarkNumber(bookmark)} {bookmark.label || 'Repère'} · p.{bookmark.page}
-                </button>
-                <button
-                  onClick={() => updateBookmarkTarget(bookmark)}
-                  className={`border-l border-emerald-500/25 px-2.5 font-semibold hover:bg-emerald-500 hover:text-white ${bookmark.targetBookmarkId ? 'text-emerald-200' : 'text-gray-400'}`}
-                  title={bookmark.targetBookmarkId ? `Lien vers ${getBookmarkTarget(bookmark)?.label || 'un repère'}` : 'Créer un lien vers un autre repère'}
-                  aria-label="Choisir la destination de ce repère"
-                >
-                  ↪
-                </button>
-                <button
-                  onClick={() => deleteBookmark(bookmark.id)}
-                  className="border-l border-emerald-500/25 px-2 text-gray-400 hover:bg-red-600 hover:text-white"
-                  title="Supprimer ce repère"
-                  aria-label="Supprimer ce repère"
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-            {pdfNotes.length > 0 && <span className="ml-1 font-semibold text-amber-200">Notes</span>}
-            {pdfNotes.map((note) => (
-              <span key={note.id} className="inline-flex overflow-hidden rounded-full border border-amber-400/40 bg-gray-800">
-                <button
-                  onClick={() => goToBookmark(note)}
-                  className="px-3 py-1.5 font-semibold text-amber-100 hover:bg-amber-500 hover:text-gray-950"
-                  title={`Aller page ${note.page}`}
-                >
-                  {note.label || 'Note'} · p.{note.page}
-                </button>
-                <button
-                  onClick={() => updateNoteLabel(note)}
-                  className="border-l border-amber-400/25 px-2 text-gray-400 hover:bg-amber-500 hover:text-gray-950"
-                  title="Modifier cette note"
-                  aria-label="Modifier cette note"
-                >
-                  ✎
-                </button>
-                <button
-                  onClick={() => deleteBookmark(note.id)}
-                  className="border-l border-amber-400/25 px-2 text-gray-400 hover:bg-red-600 hover:text-white"
-                  title="Supprimer cette note"
-                  aria-label="Supprimer cette note"
-                >
-                  ×
-                </button>
-              </span>
-            ))}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+              {placingMode && (
+                <span className={`shrink-0 rounded-full px-2 py-0.5 font-medium ${placingNote ? 'bg-amber-500/20 text-amber-200' : 'bg-emerald-500/15 text-emerald-200'}`}>
+                  Cliquez sur la partition pour placer {placingNote ? 'la note' : 'le bouton'}
+                </span>
+              )}
+              {pdfBookmarks.map((bookmark) => (
+                <span key={bookmark.id} className="inline-flex shrink-0 overflow-hidden rounded-full border border-emerald-500/35 bg-gray-800">
+                  <button
+                    onClick={() => goToBookmark(bookmark)}
+                    className="px-2 py-0.5 font-semibold text-emerald-100 hover:bg-emerald-500 hover:text-white"
+                    title={`Aller page ${bookmark.page}`}
+                  >
+                    #{getBookmarkNumber(bookmark)} {bookmark.label || 'Repère'}
+                  </button>
+                  {gestion && (
+                    <>
+                      <button
+                        onClick={() => updateBookmarkTarget(bookmark)}
+                        className={`border-l border-emerald-500/25 px-2 font-semibold hover:bg-emerald-500 hover:text-white ${bookmark.targetBookmarkId ? 'text-emerald-200' : 'text-gray-400'}`}
+                        title={bookmark.targetBookmarkId ? `Lien vers ${getBookmarkTarget(bookmark)?.label || 'un repère'}` : 'Créer un lien vers un autre repère'}
+                        aria-label="Choisir la destination de ce repère"
+                      >
+                        ↪
+                      </button>
+                      <button
+                        onClick={() => deleteBookmark(bookmark.id)}
+                        className="border-l border-emerald-500/25 px-2 text-gray-400 hover:bg-red-600 hover:text-white"
+                        title="Supprimer ce repère"
+                        aria-label="Supprimer ce repère"
+                      >
+                        ×
+                      </button>
+                    </>
+                  )}
+                </span>
+              ))}
+              {pdfNotes.map((note) => (
+                <span key={note.id} className="inline-flex shrink-0 overflow-hidden rounded-full border border-amber-400/40 bg-gray-800">
+                  <button
+                    onClick={() => goToBookmark(note)}
+                    className="px-2 py-0.5 font-semibold text-amber-100 hover:bg-amber-500 hover:text-gray-950"
+                    title={`Aller page ${note.page}`}
+                  >
+                    {note.label || 'Note'}<span className="ml-1 font-normal text-gray-400">p.{note.page}</span>
+                  </button>
+                  {gestion && (
+                    <>
+                      <button
+                        onClick={() => updateNoteLabel(note)}
+                        className="border-l border-amber-400/25 px-2 text-gray-400 hover:bg-amber-500 hover:text-gray-950"
+                        title="Modifier cette note"
+                        aria-label="Modifier cette note"
+                      >
+                        ✎
+                      </button>
+                      <button
+                        onClick={() => deleteBookmark(note.id)}
+                        className="border-l border-amber-400/25 px-2 text-gray-400 hover:bg-red-600 hover:text-white"
+                        title="Supprimer cette note"
+                        aria-label="Supprimer cette note"
+                      >
+                        ×
+                      </button>
+                    </>
+                  )}
+                </span>
+              ))}
+            </div>
           </div>
         )}
 
